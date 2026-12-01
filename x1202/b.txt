@@ -1,0 +1,322 @@
+<script>
+/* fulfull ホームページ制作｜【試作・非公開】カード1回で制作費29,800円＋毎月プラン
+   （UTAGE ファネル PUeOj57tBxoZ / ページ x5qmdUuCPk0e ・テストモード・非公開）
+   ページ設定 > カスタムJS > bodyタグの最後 に、既存のデザインJS（ティール×金・ロボ）の「下」に足してある。
+   制作費の決済ページ（75FyiRDqjqr3）の tools/utage_pay_page.js をもとに、このページ用に合わせた版（2026-11-04 請求係）。
+   決済フォーム本体（UTAGE の Vue・Stripe）は触らない。見せ方だけ変える。
+   受け取るURLパラメータ：plan=2980|4980|9800（最初に選ぶプラン） ／ company=会社名
+   1 見出し「〇〇さまのホームページ 作り直し」
+   2 company を「お名前」欄に入れておく（直せる）＋「会社名・宛名（領収書に載ります）」
+   3 オーダーバンプ（制作費29,800円）の枠：白い箱×ティールの細い実線×金の小さな札「いまのお支払い」。最初からチェック済み・外せない
+   4 最終確認の表（「毎月の料金」は選んだプランを読んで入れ替える）
+   5 ボタン文「29,800円を支払って申し込む」＋下に Stripe の一文
+   6 カードが通らないときの帯（UTAGE の alert を包む）
+   7 逃げ道 2つ（LINE で質問／案のページに戻る）
+   8 下の説明文の「公開した月の翌月から」を、このページの課金（申込から30日後）に合わせる
+*/
+(function(){
+  var LINE_URL = 'https://line.me/R/ti/p/@260picvu';
+  var PLANS = {
+    '11000': {name:'置いておく', price:'11,000円'},
+    '22000': {name:'毎月動かす', price:'22,000円'},
+    '33000': {name:'検索とAIで見つけてもらう', price:'33,000円'}
+  };
+  /* 古いリンク（plan=2980|4980|9800）は、同じ段の新しい料金に読み替える */
+  var OLD_PLAN = {'2980':'11000', '4980':'22000', '9800':'33000'};
+  /* UTAGEの価格のID → 段（新しい価格と、切り替え前の古い価格の両方） */
+  var PLAN_ID = {k08kBgCZ7fzG:'22000', lX6Z2kSUmvZE:'11000', xLGZGaT5Glo0:'33000'};
+  var OLD_ID = {tolPGcSzfXRW:{name:'毎月動かす', price:'4,980円', key:'22000'}, LwEwZ0yMnNnE:{name:'置いておく', price:'2,980円', key:'11000'}, '2z6wgRc4HZVL':{name:'検索で見つけてもらう', price:'9,800円', key:'33000'}};
+  var NOTE_NEW = {
+    '・置いておく': '・置いておく 11,000円：見られる状態に保ち、表示の修理と、お知らせの書き換え（月1回）をします。毎月の「何人が見たか」と、3か月に1回のAIの答えの点検がつきます。',
+    '・毎月動かす': '・毎月動かす 22,000円：上に加えて、お知らせ・実績の更新（月2回）、ページの追加（月1枚まで）、AIの答えの点検（毎月20問）、Googleマップへの投稿（月2回）がつきます。',
+    '・検索で見つけてもらう': '・検索とAIで見つけてもらう 33,000円：上に加えて、記事（月1本）、ページの直し（月2か所まで）、検索の順位のお知らせ、Zoom（月1回まで）がつきます。'
+  };
+  var qs = new URLSearchParams(location.search);
+  var planParam = (qs.get('plan') || '').trim();
+  if (OLD_PLAN[planParam]) planParam = OLD_PLAN[planParam];
+  var company = (qs.get('company') || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  var PAY_TEXT = '29,800円を支払って申し込む';
+  var BUMP_TITLE = '作り直し 29,800円（税込・1回）';
+
+  /* ---------- 見た目 ---------- */
+  var css = ''
+  + '#main .fn-el-text,#main .fn-el-text p,#main .fn-el-text span{font-size:18px!important}'
+  + '#main .fn-el-payment label{font-size:18px}'
+  + '#main .form-control{min-height:52px}'
+  + '#main .StripeElement.form-control{min-height:52px;display:flex;flex-direction:column;justify-content:center}'
+  + '#body,#main{overflow-x:hidden}'
+  + '.ff-hide{display:none!important}'
+  + '#main #ff-kicker{display:block;font-size:15px!important;font-weight:700!important;color:#8A6410!important;letter-spacing:.06em;margin-bottom:4px;text-align:left}'
+  + '#ff-namehint{display:block;font-size:14.5px;font-weight:700;color:#4A6468;margin:-2px 0 6px}'
+  /* オーダーバンプ（制作費）：白い箱×ティールの細い実線×金の小さな札。赤・黄・点線は使わない */
+  + '#main .oredr-bunmp{border:0!important;background:none!important;margin:26px 0 20px!important;padding:0!important}'
+  + '#main .oredr-bunmp>.form-group{position:relative;background:#fff!important;border:1.5px solid #0E7C86!important;border-style:solid!important;border-radius:14px!important;box-shadow:none!important;padding:26px 18px 16px!important;margin:0!important}'
+  + '#main .oredr-bunmp-head{background:transparent!important;border:0!important;padding:0!important;margin:0 0 8px!important;display:flex!important;align-items:center;gap:12px;text-align:left!important;pointer-events:none}'
+  + '#main .oredr-bunmp-head input[type=checkbox]{flex:0 0 auto;width:24px;height:24px;margin:0;accent-color:#0E7C86}'
+  + '#main .oredr-bunmp-head p,#main .oredr-bunmp-head span{margin:0!important;font-size:20px!important;font-weight:900!important;color:#1C3236!important;line-height:1.5;text-align:left!important}'
+  + '#main .oredr-bunmp-body,#main .oredr-bunmp-body p{background:transparent!important;color:#1C3236!important;font-size:18px!important;font-weight:500!important;line-height:1.75;margin:0!important;text-align:left}'
+  + '#main .oredr-bunmp-body p+p{margin-top:6px!important}'
+  + '#main .oredr-bunmp-body strong,#main .oredr-bunmp-body span{color:#1C3236!important;font-weight:500!important}'
+  + '#ff-bump-tag{position:absolute;top:-13px;left:16px;background:#B8902E;color:#1C3236;font-size:14px;font-weight:900;line-height:1;padding:6px 14px;border-radius:999px;letter-spacing:.04em}'
+  + '#ff-confirm{margin:26px 0 22px;border:2px solid #0E7C86;border-radius:16px;overflow:hidden;background:#fff}'
+  + '#ff-confirm .ff-cf-head{background:#0E7C86;color:#fff;font-weight:900;font-size:18px;padding:12px 16px;line-height:1.5}'
+  + '#ff-confirm .ff-cf-head small{display:block;font-size:14px;font-weight:700;opacity:.92}'
+  + '#ff-confirm dl{margin:0}'
+  + '#ff-confirm .ff-row{display:grid;grid-template-columns:8.5em 1fr;gap:4px 14px;padding:14px 16px;border-top:1px solid #D5E4E6}'
+  + '#ff-confirm .ff-row:first-child{border-top:0}'
+  + '#ff-confirm dt{font-size:15px;font-weight:900;color:#0A5A62;line-height:1.6;margin:0}'
+  + '#ff-confirm dd{font-size:18px;font-weight:500;color:#1C3236;line-height:1.7;margin:0;word-break:auto-phrase;line-break:strict}'
+  + '#ff-confirm dd b{font-weight:900;color:#0A5A62}'
+  + '#ff-confirm dd .ff-big{font-size:24px;font-weight:900;color:#0A5A62;letter-spacing:.01em}'
+  + '#ff-confirm dd small{display:block;font-size:14.5px;color:#4A6468;line-height:1.65;margin-top:2px}'
+  + '#ff-confirm .ff-row-pay{background:#F2FAFA}'
+  + '#ff-fail{display:none;margin:4px 0 16px;padding:14px 16px;border-radius:14px;background:#fff;border:2px solid #0E7C86;color:#1C3236}'
+  + '#ff-fail.ff-on{display:block}'
+  + '#ff-fail p{margin:0;font-size:17px;font-weight:700;line-height:1.7}'
+  + '#ff-fail small{display:block;margin-top:8px;font-size:13.5px;font-weight:500;color:#4A6468;line-height:1.6}'
+  + '#ff-stripe{margin:14px 0 0;text-align:center;font-size:14.5px;font-weight:500;color:#4A6468;line-height:1.65}'
+  + '#ff-escape{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:22px 0 4px}'
+  + '#ff-escape a,#ff-escape button{display:flex;align-items:center;justify-content:center;min-height:54px;padding:8px 12px;border:2px solid #0E7C86;border-radius:999px;background:#fff;color:#0A5A62!important;font-size:16.5px;font-weight:900;text-decoration:none!important;line-height:1.4;text-align:center;cursor:pointer;font-family:inherit}'
+  + '#ff-escape a:hover,#ff-escape button:hover{background:#F2FAFA}'
+  + '#main .fn-el-payment table.payment-method td:last-child{white-space:nowrap!important}'
+  + '#main .oredr-bunmp-body p{word-break:auto-phrase;line-break:strict}'
+  + '@media (max-width:600px){'
+  +   '#ff-confirm .ff-row{grid-template-columns:1fr;padding:12px 14px}'
+  +   '#ff-confirm dd .ff-big{font-size:23px}'
+  +   '#ff-escape{grid-template-columns:1fr}'
+  +   '#main .oredr-bunmp>.form-group{padding:26px 14px 14px!important}'
+  +   '#main .oredr-bunmp-head p,#main .oredr-bunmp-head span{font-size:19px!important}'
+  + '}';
+  var st = document.createElement('style'); st.id = 'ff-combo-style'; st.textContent = css; document.head.appendChild(st);
+
+  function el(tag, attrs, html){
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (html != null) e.innerHTML = html;
+    return e;
+  }
+  function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+  /* ---------- 1 見出し ---------- */
+  function setHeading(){
+    var sh = document.querySelector('#main > section.fn-section:first-child .fn-el-subhead .el-wrap');
+    if (!sh || sh.getAttribute('data-ff') === '1') return !!sh;
+    var title = company ? esc(company) + 'さまのホームページ 作り直し' : 'ホームページ 作り直し';
+    sh.innerHTML = '<span id="ff-kicker">制作費＋毎月プランのお申し込み</span><p style="text-align:left;margin:0">' + title + '</p>';
+    sh.setAttribute('data-ff', '1');
+    return true;
+  }
+
+  /* ---------- 選ばれているプラン ---------- */
+  function planRadios(){ return Array.prototype.slice.call(document.querySelectorAll('#main .fn-el-payment input[name="payment-method"]')); }
+  function rowText(r){ var t = r.closest('tr') || r.closest('label') || r.parentNode; return (t.textContent || '').replace(/\s+/g, ' '); }
+  function selectedPlan(){
+    var rs = planRadios();
+    for (var i = 0; i < rs.length; i++) {
+      if (rs[i].checked) {
+        if (PLAN_ID[rs[i].value]) return PLANS[PLAN_ID[rs[i].value]];
+        if (OLD_ID[rs[i].value]) return OLD_ID[rs[i].value];
+      }
+    }
+    return null;
+  }
+
+  /* ---------- 4 最終確認の表 ---------- */
+  function monthlyHtml(){
+    var p = selectedPlan();
+    if (p) {
+      return '<b>' + p.name + ' ' + p.price + '（税込）／月</b>。お申し込みの30日後から、毎月。'
+        + 'しばりなし・いつでもやめられます'
+        + '<small>その前に公開します。やめるときは月末で終了、ページの中身一式をお渡しします。</small>';
+    }
+    return '選んだプランが、お申し込みの30日後から、毎月かかります。しばりなし・いつでもやめられます';
+  }
+  function confirmBox(){
+    var rows = [
+      ['いまのお支払い', '<span class="ff-big">29,800円</span>（税込）・カード1回払い', 'ff-row-pay'],
+      ['毎月の料金', '<span id="ff-monthly">' + monthlyHtml() + '</span>', ''],
+      ['届くもの・時期', '6ページのホームページ。お支払いから1週間ほどで公開', ''],
+      ['返金', '公開まで進められなかったときは全額お返しします。お支払い後のご都合による返金はお受けしていません', ''],
+      ['領収書', '登録番号（T5010101014216）つきの領収書を、お支払いのたびにメールでお送りします', '']
+    ];
+    var h = '<div class="ff-cf-head">お支払いの前にご確認ください<small>ボタンを押すまで、お金はかかりません</small></div><dl>';
+    rows.forEach(function(r){ h += '<div class="ff-row ' + r[2] + '"><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>'; });
+    h += '</dl>';
+    return el('div', {id:'ff-confirm', role:'region', 'aria-label':'お支払い内容の最終確認'}, h);
+  }
+  function refreshMonthly(){
+    var m = document.getElementById('ff-monthly');
+    if (m) m.innerHTML = monthlyHtml();
+  }
+
+  /* ---------- 3 オーダーバンプの枠 ---------- */
+  function styleBump(){
+    var cb = document.querySelector('#main .oredr-bunmp input[name="bump"]');
+    if (!cb) return false;
+    var wrap = cb.closest('.oredr-bunmp');
+    var box = wrap.querySelector('.form-group') || wrap;
+    if (!cb.checked) cb.click();                 /* 最初からチェック済み */
+    cb.setAttribute('tabindex', '-1');
+    var head = wrap.querySelector('.oredr-bunmp-head');
+    if (head) {
+      var ttl = head.querySelector('p') || head.querySelector('span');
+      if (ttl && ttl.textContent !== BUMP_TITLE) ttl.textContent = BUMP_TITLE;
+    }
+    var body = wrap.querySelector('.oredr-bunmp-body');
+    if (body && body.getAttribute('data-ff') !== '1') {
+      body.innerHTML = '<p>ホームページ作り直しの制作費です。</p><p>毎月の料金は、お申し込みから30日後に始まります（その前に公開します）。</p>';
+      body.setAttribute('data-ff', '1');
+    }
+    if (!document.getElementById('ff-bump-tag')) box.insertBefore(el('span', {id:'ff-bump-tag'}, 'いまのお支払い'), box.firstChild);
+    return true;
+  }
+
+  /* ---------- 6 カードが通らないときの帯 ---------- */
+  var failBox = el('div', {id:'ff-fail', role:'alert', 'aria-live':'assertive'},
+    '<p>カードが通りませんでした。番号・期限をもう一度ご確認いただくか、別のカードでお試しください。打った内容はそのまま残っています。</p><small id="ff-fail-orig"></small>');
+  function showFail(msg){
+    var o = failBox.querySelector('#ff-fail-orig');
+    o.textContent = '（決済システムからのお知らせ：' + msg + '）';
+    failBox.classList.add('ff-on');
+    try {
+      var r = failBox.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > window.innerHeight) failBox.scrollIntoView({behavior:'smooth', block:'center'});
+    } catch(e){}
+  }
+  var nativeAlert = window.alert;
+  window.alert = function(msg){
+    var m = String(msg == null ? '' : msg);
+    if (/カード登録処理時にエラー|3-?Dセキュア/.test(m) && document.getElementById('ff-fail')) {
+      showFail(m);            /* 帯だけ出す（ダイアログとの二重にしない） */
+      return;
+    }
+    return nativeAlert.apply(window, arguments);
+  };
+
+  /* ---------- 5 ボタン文 ---------- */
+  function fixButtonText(btn){
+    for (var n = btn.firstChild; n; n = n.nextSibling) {
+      if (n.nodeType === 3 && n.data.trim() === '注文を確定する') n.data = PAY_TEXT;
+      if (n.nodeType === 3 && n.data.trim() === '送信中...') n.data = 'お支払いの処理中です…';
+    }
+  }
+
+  /* ---------- 8 下の説明文 ---------- */
+  function newShown(){ return planRadios().some(function(r){ return !!PLAN_ID[r.value]; }); }
+  function fixNotes(){
+    var ps = document.querySelectorAll('#main .fn-el-text p');
+    Array.prototype.forEach.call(ps, function(p){
+      var t = p.textContent.trim();
+      if (newShown()) { for (var k in NOTE_NEW) { if (t.indexOf(k) === 0 && t !== NOTE_NEW[k] && /円：/.test(t)) { p.textContent = NOTE_NEW[k]; return; } } }
+      if (t === '・公開した月の翌月から始まります。') p.textContent = '・毎月の料金は、お申し込みから30日後に始まります（その前に公開します）。';
+      if (t === '・お支払いはクレジットカード（毎月の自動のお支払い）です。') p.textContent = '・お支払いはクレジットカードです。制作費29,800円は今回1回、毎月の料金は自動のお支払いです。';
+    });
+  }
+
+  /* ---------- 組み立て ---------- */
+  var done = false, planPicked = false;
+  function build(){
+    setHeading();
+    var form = document.querySelector('#main .fn-el-payment form');
+    if (!form) return false;
+    var btn = form.querySelector('button[type=submit]');
+    if (!btn) return false;
+
+    /* 2 会社名の事前入力＋補足 */
+    var nameIn = form.querySelector('input[name=name]');
+    var mailIn = form.querySelector('input[name=mail]');
+    if (nameIn) {
+      nameIn.setAttribute('autocomplete', 'organization');
+      if (company && !nameIn.value && !nameIn.getAttribute('data-ff')) {
+        nameIn.value = company;
+        nameIn.dispatchEvent(new Event('input', {bubbles:true}));
+        nameIn.dispatchEvent(new Event('change', {bubbles:true}));
+      }
+      nameIn.setAttribute('data-ff', '1');
+      if (!document.getElementById('ff-namehint')) {
+        nameIn.parentNode.insertBefore(el('span', {id:'ff-namehint'}, '会社名・宛名（領収書に載ります）'), nameIn);
+      }
+      if (!nameIn.value) nameIn.setAttribute('placeholder', '例）株式会社〇〇');
+    }
+    if (mailIn) {
+      mailIn.setAttribute('autocomplete', 'email');
+      mailIn.setAttribute('inputmode', 'email');
+      mailIn.setAttribute('autocapitalize', 'off');
+      mailIn.setAttribute('spellcheck', 'false');
+    }
+
+    /* plan=11000|22000|33000（古い 2980|4980|9800 も可）で最初に選ぶプランを変える（1回だけ） */
+    if (!planPicked && PLANS[planParam]) {
+      var rs = planRadios();
+      for (var i = 0; i < rs.length; i++) {
+        var key = PLAN_ID[rs[i].value] || (OLD_ID[rs[i].value] || {}).key;
+        if (key === planParam) { if (!rs[i].checked) rs[i].click(); planPicked = true; break; }
+      }
+    }
+
+    /* 3 バンプの枠 */
+    styleBump();
+
+    /* 4 最終確認の表：規約の欄のすぐ上（＝同意とボタンの真上） */
+    if (!document.getElementById('ff-confirm')) {
+      var terms = form.querySelector('textarea[readonly]');
+      var anchor = terms ? terms.closest('.form-group').parentNode : btn.closest('.form-group');
+      anchor.parentNode.insertBefore(confirmBox(), anchor);
+    }
+    refreshMonthly();
+
+    /* 6 帯：ボタンのすぐ上 */
+    var btnGroup = btn.closest('.form-group') || btn.parentNode;
+    if (!document.getElementById('ff-fail')) btnGroup.parentNode.insertBefore(failBox, btnGroup);
+
+    /* 5 ボタン文＋下の一文 */
+    fixButtonText(btn);
+    if (!btn.getAttribute('data-ff')) {
+      btn.setAttribute('data-ff', '1');
+      new MutationObserver(function(){ fixButtonText(btn); }).observe(btn, {childList:true, characterData:true, subtree:true});
+      btn.addEventListener('click', function(){ failBox.classList.remove('ff-on'); }, true);
+    }
+    if (!document.getElementById('ff-stripe')) {
+      btnGroup.appendChild(el('p', {id:'ff-stripe'}, 'カード情報は決済会社（Stripe）が預かり、<br>fulfull には届きません'));
+    }
+
+    /* 7 逃げ道 */
+    if (!document.getElementById('ff-escape')) {
+      var esc7 = el('div', {id:'ff-escape'});
+      var a = el('a', {href: LINE_URL, target:'_blank', rel:'noopener'}, '質問してから決める（LINE）');
+      var b = el('button', {type:'button'}, '案のページに戻る');
+      b.addEventListener('click', function(ev){ ev.preventDefault(); history.back(); });
+      esc7.appendChild(a); esc7.appendChild(b);
+      form.parentNode.insertBefore(esc7, form.nextSibling);   /* フォームの外（送信ボタンの誤作動を避ける） */
+    }
+    fixNotes();
+    done = true;
+    return true;
+  }
+
+  document.addEventListener('change', function(ev){
+    if (ev.target && ev.target.name === 'payment-method') setTimeout(refreshMonthly, 0);
+  }, true);
+
+  var tries = 0;
+  (function loop(){
+    try { build(); } catch(e){ if (window.console) console.warn('ff-combo', e); }
+    if (!done && tries++ < 60) setTimeout(loop, 200);
+  })();
+  /* UTAGE 側の再描画で消えたら戻す（バンプのチェックも保つ） */
+  var busy = false;
+  var mo = new MutationObserver(function(){
+    if (busy) return;
+    busy = true;
+    setTimeout(function(){
+      try {
+        if (done && (!document.getElementById('ff-confirm') || !document.getElementById('ff-escape') || !document.getElementById('ff-fail'))) build();
+        else { styleBump(); fixNotes(); }
+      } catch(e){}
+      busy = false;
+    }, 120);
+  });
+  function startMo(){ var m = document.getElementById('main'); if (m) mo.observe(m, {childList:true, subtree:true}); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startMo); else startMo();
+})();
+</script>
