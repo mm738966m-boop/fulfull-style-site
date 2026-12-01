@@ -1,0 +1,350 @@
+<script>
+/* fulfull ホームページ制作｜制作費の決済ページ（UTAGE ファネル ZBYT0mEKDOEG / ページ 75FyiRDqjqr3）
+   お客さまが迷わず払い終えるための追加分（2026-11-02 請求係）。
+   ページ設定 > カスタムJS > bodyタグの最後 に、既存のデザインJS（ティール×金・ロボ）の「下」に足してある。
+   決済フォーム本体（UTAGE の Vue・Stripe）は触らない。見せ方だけ変える。
+   受け取るURLパラメータ：course=ume|take|matsu（梅・竹・松。なければ梅）／plan=11000|22000|33000|later（古い 2980|4980|9800 は読み替え）／company=会社名
+   2026-12-02 v3：梅29,800・竹99,800・松198,000 を選べる。金額・届くもの・ボタンの文は、選んだコースで変わる
+   1 見出し「〇〇さまのホームページ 作り直し」
+   2 company を「お名前」欄に入れておく（直せる）＋「会社名・宛名（領収書に載ります）」の補足
+   3 最終確認の表（特商法の最終確認画面）
+   4 ボタン文「29,800円を支払う」＋下に Stripe の一文
+   5 カードが通らないときの帯（UTAGE の alert を包む）
+   6 逃げ道 2つ（LINE で質問／案のページに戻る）
+   7 スマホの読みやすさ（本文18px・欄48px以上・オートコンプリート）
+*/
+(function(){
+  var LINE_URL = 'https://line.me/R/ti/p/@260picvu';
+  var PLANS = {
+    '11000': {name:'置いておく', price:'11,000円'},
+    '22000': {name:'毎月動かす', price:'22,000円'},
+    '33000': {name:'検索とAIで見つけてもらう', price:'33,000円'}
+  };
+  /* 古いリンク（plan=2980|4980|9800）は、同じ段の新しい料金に読み替える */
+  var OLD_PLAN = {'2980':'11000', '4980':'22000', '9800':'33000'};
+  var COURSES = {
+    ume:   {label:'梅　作り直し', sub:'6ページ', price:'29,800円', what:'6ページのホームページ。お支払いから1週間ほどで公開', next:'・お支払いのあと、1週間ほどで公開します。'},
+    take:  {label:'竹　AIにも読まれる作り直し', sub:'15ページまで・原稿はこちらで書きます', price:'99,800円', what:'15ページまでのホームページ。原稿はこちらで書き起こします（Zoomでの聞き取り2回）。お支払いから1か月ほどで公開', next:'・お支払いのあと、聞き取り（Zoom）の日にちをLINEでご相談します。公開の目安は1か月ほどです。'},
+    matsu: {label:'松　見つけてもらう準備まで', sub:'竹に加えて、記事6本と3か月の伴走', price:'198,000円', what:'15ページまでのホームページ（原稿はこちらで書き起こします・Zoomでの聞き取り2回）と、はじめの記事6本、公開から3か月の伴走（Zoom 月1回）。お支払いから1か月ほどで公開', next:'・お支払いのあと、聞き取り（Zoom）の日にちをLINEでご相談します。公開の目安は1か月ほどです。'},
+    umeM:   {label:'梅　作り直し（医療・介護・士業）', sub:'8ページまで', price:'49,800円', what:'8ページまでのホームページ。お支払いから1週間ほどで公開', next:'・お支払いのあと、1週間ほどで公開します。'},
+    takeM:  {label:'竹　AIにも読まれる作り直し（医療・介護・士業）', sub:'15ページまで・原稿はこちらで書きます', price:'119,800円', what:'15ページまでのホームページ。原稿はこちらで書き起こします（Zoomでの聞き取り2回）。お支払いから1か月ほどで公開', next:'・お支払いのあと、聞き取り（Zoom）の日にちをLINEでご相談します。公開の目安は1か月ほどです。'},
+    matsuM: {label:'松　見つけてもらう準備まで（医療・介護・士業）', sub:'竹に加えて、記事6本と3か月の伴走', price:'218,000円', what:'15ページまでのホームページ（原稿はこちらで書き起こします・Zoomでの聞き取り2回）と、はじめの記事6本、公開から3か月の伴走（Zoom 月1回）。お支払いから1か月ほどで公開', next:'・お支払いのあと、聞き取り（Zoom）の日にちをLINEでご相談します。公開の目安は1か月ほどです。'}
+  };
+  /* UTAGEの価格（商品詳細）のID → コース */
+  var COURSE_ID = {gcXX5a032i0w:'ume', JRK5JupifF5S:'take', wug6dwwTslYl:'matsu', IKRDp2mYGiVG:'umeM', zxuDu7Stub1J:'takeM', ojj9okR42lKg:'matsuM'};
+  var COURSE_ALIAS = {ume:'ume', take:'take', matsu:'matsu', '梅':'ume', '竹':'take', '松':'matsu', '29800':'ume', '99800':'take', '198000':'matsu', 'ume-m':'umeM', 'take-m':'takeM', 'matsu-m':'matsuM', '49800':'umeM', '119800':'takeM', '218000':'matsuM'};
+  var qs = new URLSearchParams(location.search);
+  var plan = (qs.get('plan') || '').trim();
+  if (OLD_PLAN[plan]) plan = OLD_PLAN[plan];
+  var courseParam = COURSE_ALIAS[(qs.get('course') || '').trim().toLowerCase()] || '';
+  var company = (qs.get('company') || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+
+  /* ---------- 見た目（既存デザインJSに上乗せ） ---------- */
+  var css = ''
+  + '#main .fn-el-text,#main .fn-el-text p,#main .fn-el-text span{font-size:18px!important}'
+  + '#main .fn-el-payment label{font-size:18px}'
+  + '#main .form-control{min-height:52px}'
+  + '#main .StripeElement.form-control{min-height:52px;display:flex;flex-direction:column;justify-content:center}'
+  + '#body,#main{overflow-x:hidden}'
+  + '.ff-hide{display:none!important}'
+  + '#ff-kicker{display:block;font-size:15px;font-weight:700;color:#B07D1E;letter-spacing:.06em;margin-bottom:4px;text-align:left}'
+  + '#ff-namehint{display:block;font-size:14.5px;font-weight:700;color:#4A6468;margin:-2px 0 6px}'
+  + '#ff-confirm{margin:26px 0 22px;border:2px solid #0E7C86;border-radius:16px;overflow:hidden;background:#fff}'
+  + '#ff-confirm .ff-cf-head{background:#0E7C86;color:#fff;font-weight:900;font-size:18px;padding:12px 16px;line-height:1.5}'
+  + '#ff-confirm .ff-cf-head small{display:block;font-size:14px;font-weight:700;opacity:.92}'
+  + '#ff-confirm dl{margin:0}'
+  + '#ff-confirm .ff-row{display:grid;grid-template-columns:8.5em 1fr;gap:4px 14px;padding:14px 16px;border-top:1px solid #D5E4E6}'
+  + '#ff-confirm .ff-row:first-child{border-top:0}'
+  + '#ff-confirm dt{font-size:15px;font-weight:900;color:#0A5A62;line-height:1.6;margin:0}'
+  + '#ff-confirm dd{font-size:18px;font-weight:500;color:#1C3236;line-height:1.7;margin:0;word-break:auto-phrase;line-break:strict}'
+  + '#ff-confirm dd b{font-weight:900;color:#0A5A62}'
+  + '#ff-confirm dd .ff-big{font-size:24px;font-weight:900;color:#0A5A62;letter-spacing:.01em}'
+  + '#ff-confirm dd small{display:block;font-size:14.5px;color:#4A6468;line-height:1.65;margin-top:2px}'
+  + '#ff-confirm .ff-row-pay{background:#F2FAFA}'
+  + '#main .fn-el-payment table.payment-method td{padding:12px 4px;font-size:17px}'
+  + '#main .fn-el-payment table.payment-method label{font-weight:700;line-height:1.5}'
+  + '#main .fn-el-payment .ff-sub{display:block;font-size:14.5px;font-weight:500;color:#33484B;line-height:1.5;margin-top:1px}'
+  + '#ff-confirm dd small{font-size:15.5px;color:#33484B}'
+  + '#ff-change{display:inline-block;margin-top:8px;padding:0;border:0;background:none;color:#0E7C86;font-size:15px;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-family:inherit}'
+  + '#main .fn-el-payment table.payment-method td:last-child{white-space:nowrap;font-size:15px}'
+  + '#ff-fail{display:none;margin:4px 0 16px;padding:14px 16px;border-radius:14px;background:#FFF6E8;border:2px solid #E9B872;color:#5A3A12}'
+  + '#ff-fail.ff-on{display:block}'
+  + '#ff-fail p{margin:0;font-size:17px;font-weight:700;line-height:1.7}'
+  + '#ff-fail small{display:block;margin-top:8px;font-size:13.5px;font-weight:500;color:#7A5A30;line-height:1.6}'
+  + '#ff-stripe{margin:14px 0 0;text-align:center;font-size:14.5px;font-weight:500;color:#4A6468;line-height:1.65}'
+  + '#ff-escape{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:22px 0 4px}'
+  + '#ff-escape a,#ff-escape button{display:flex;align-items:center;justify-content:center;min-height:54px;padding:8px 12px;border:2px solid #0E7C86;border-radius:999px;background:#fff;color:#0A5A62!important;font-size:16.5px;font-weight:900;text-decoration:none!important;line-height:1.4;text-align:center;cursor:pointer;font-family:inherit}'
+  + '#ff-escape a:hover,#ff-escape button:hover{background:#F2FAFA}'
+  + '@media (max-width:600px){'
+  +   '#ff-confirm .ff-row{grid-template-columns:1fr;padding:12px 14px}'
+  +   '#ff-confirm dd .ff-big{font-size:23px}'
+  +   '#ff-escape{grid-template-columns:1fr}'
+  + '}';
+  var st = document.createElement('style'); st.id = 'ff-pay-style'; st.textContent = css; document.head.appendChild(st);
+
+  function el(tag, attrs, html){
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (html != null) e.innerHTML = html;
+    return e;
+  }
+  function courseRadios(){ return Array.prototype.slice.call(document.querySelectorAll('#main .fn-el-payment input[name="payment-method"]')); }
+  function curCourse(){
+    var rs = courseRadios();
+    for (var i = 0; i < rs.length; i++) if (rs[i].checked && COURSE_ID[rs[i].value]) return COURSES[COURSE_ID[rs[i].value]];
+    return COURSES.ume;
+  }
+  function curKey(){
+    var rs = courseRadios();
+    for (var i = 0; i < rs.length; i++) if (rs[i].checked && COURSE_ID[rs[i].value]) return COURSE_ID[rs[i].value];
+    return 'ume';
+  }
+  function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+  /* ---------- 1 見出し ---------- */
+  function setHeading(){
+    var sh = document.querySelector('#main > section.fn-section:first-child .fn-el-subhead .el-wrap');
+    if (!sh || sh.getAttribute('data-ff') === '1') return !!sh;
+    var title = company ? esc(company) + 'さまのホームページ 作り直し' : 'ホームページ 作り直し';
+    sh.innerHTML = '<span id="ff-kicker">制作費のお支払い</span><p style="text-align:left;margin:0">' + title + '</p>';
+    sh.setAttribute('data-ff', '1');
+    return true;
+  }
+
+  /* ---------- 3 最終確認の表 ---------- */
+  function monthlyBase(){
+    var p = PLANS[plan];
+    if (p) {
+      return '<b>' + p.name + ' ' + p.price + '（税込）／月</b>。公開した月の翌月から。'
+        + 'しばりなし・いつでもやめられます（月末で終了・中身一式をお渡し）'
+        + '<small>毎月の料金のお申込みは公開のときにご案内します。いまのお支払いには含まれません。</small>';
+    }
+    if (plan === 'later') {
+      return '公開の日にプランをご案内します（いまはかかりません）';
+    }
+    return '公開の日にプランをご案内します（いまはかかりません）'
+      + '<small>プランは月 11,000円・22,000円・33,000円（税込）の3つ。しばりなし・いつでもやめられます。</small>';
+  }
+  function monthlyHtml(){
+    return monthlyBase() + (curKey() === 'matsu' ? '<small>松のコースは、公開から3か月（伴走のあいだ）は月11,000円（税込）、4か月目からお選びのプランの料金です。</small>' : '');
+  }
+  function confirmBox(){
+    var rows = [
+      ['いまのお支払い', '<span class="ff-big" id="ff-amount">' + curCourse().price + '</span>（税込）・カード1回払い<small id="ff-course">' + curCourse().label + '</small><button type="button" id="ff-change" style="display:none">ほかのコースを見る</button>', 'ff-row-pay'],
+      ['毎月の料金', '<span id="ff-monthly">' + monthlyHtml() + '</span>', ''],
+      ['届くもの・時期', '<span id="ff-what">' + curCourse().what + '</span>', ''],
+      ['返金', '公開まで進められなかったときは全額お返しします。お支払い後のご都合による返金はお受けしていません', ''],
+      ['領収書', '登録番号（T5010101014216）つきの領収書を、お支払いの直後にメールでお送りします', '']
+    ];
+    var h = '<div class="ff-cf-head">お支払いの前にご確認ください<small>ボタンを押すまで、お金はかかりません</small></div><dl>';
+    rows.forEach(function(r){ h += '<div class="ff-row ' + r[2] + '"><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>'; });
+    h += '</dl>';
+    return el('div', {id:'ff-confirm', role:'region', 'aria-label':'お支払い内容の最終確認'}, h);
+  }
+
+  /* ---------- 5 カードが通らないときの帯 ---------- */
+  var failBox = el('div', {id:'ff-fail', role:'alert', 'aria-live':'assertive'},
+    '<p>カードが通りませんでした。番号・期限をもう一度ご確認いただくか、別のカードでお試しください。打った内容はそのまま残っています。</p><small id="ff-fail-orig"></small>');
+  function showFail(msg){
+    var o = failBox.querySelector('#ff-fail-orig');
+    o.textContent = '（決済システムからのお知らせ：' + msg + '）';
+    failBox.classList.add('ff-on');
+    try {
+      var r = failBox.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > window.innerHeight) failBox.scrollIntoView({behavior:'smooth', block:'center'});
+    } catch(e){}
+  }
+  var nativeAlert = window.alert;
+  window.alert = function(msg){
+    var m = String(msg == null ? '' : msg);
+    if (/カード登録処理時にエラー|3-?Dセキュア/.test(m) && document.getElementById('ff-fail')) {
+      showFail(m);            /* 帯だけ出す（ダイアログとの二重にしない） */
+      return;
+    }
+    return nativeAlert.apply(window, arguments);
+  };
+
+  /* ---------- 4 ボタン文 ---------- */
+  function payText(){ return curCourse().price + 'を支払う'; }
+  function fixButtonText(btn){
+    for (var n = btn.firstChild; n; n = n.nextSibling) {
+      if (n.nodeType === 3 && (n.data.trim() === '注文を確定する' || /円を支払う$/.test(n.data.trim())) && n.data.trim() !== payText()) n.data = payText();
+      if (n.nodeType === 3 && n.data.trim() === '送信中...') n.data = 'お支払いの処理中です…';
+    }
+  }
+
+  /* ---------- コースで変わる所を入れ替える ---------- */
+  function fixNotes(){
+    var c = curCourse();
+    var ps = document.querySelectorAll('#main .fn-el-text p');
+    Array.prototype.forEach.call(ps, function(p){
+      var t = p.textContent.trim(), k = p.getAttribute('data-ffn');
+      if (!k) {
+        if (/^・この .*は制作費です。1回だけのお支払いです。$/.test(t)) k = 'fee';
+        else if (/^・お支払いのあと、/.test(t)) k = 'next';
+        else if (/^・毎月のプラン（/.test(t)) k = 'monthly';
+        if (k) p.setAttribute('data-ffn', k);
+      }
+      var want = k === 'fee' ? '・この ' + c.price + '（税込）は制作費です。1回だけのお支払いです。'
+               : k === 'next' ? c.next
+               : k === 'monthly' ? '・毎月のプラン（11,000円／22,000円／33,000円）は、公開が終わったあとに別のリンクでお申込みいただきます。公開した月の翌月から始まります。'
+               : null;
+      if (want && t !== want) p.textContent = want;
+    });
+  }
+  function refresh(){
+    showOrHideCourses();
+    var c = curCourse(), a = document.getElementById('ff-amount'), w = document.getElementById('ff-what'), n = document.getElementById('ff-course'), m = document.getElementById('ff-monthly');
+    if (a && a.textContent !== c.price) a.textContent = c.price;
+    if (w && w.textContent !== c.what) w.textContent = c.what;
+    if (n && n.textContent !== c.label) n.textContent = c.label;
+    if (m) { var h = monthlyHtml(); if (m.getAttribute('data-h') !== h) { m.innerHTML = h; m.setAttribute('data-h', h); } }
+    var btn = document.querySelector('#main .fn-el-payment form button[type=submit]');
+    if (btn) fixButtonText(btn);
+    var kk = document.getElementById('ff-kicker');
+    if (kk) { var kt = '制作費のお支払い｜' + c.label.split('　')[0] + ' ' + c.price + '（税込）'; if (kk.textContent !== kt) kk.textContent = kt; }
+    fixNotes();
+  }
+  var showCourses = false;
+  function showOrHideCourses(){
+    var pm = document.querySelector('#main .fn-el-payment table.payment-method');
+    if (!pm) return;
+    /* ふだんのコースと、医療・介護・士業のコースは、どちらか片方だけを見せる */
+    var fam = /M$/.test(courseParam) ? 'm' : 'n';
+    var n = 0;
+    Array.prototype.forEach.call(pm.querySelectorAll('input[type=radio]'), function(r){
+      var k = COURSE_ID[r.value], tr = r.closest('tr');
+      var same = !k || ((/M$/.test(k) ? 'm' : 'n') === fam);
+      if (tr) tr.style.display = same ? '' : 'none';
+      if (same) n++;
+    });
+    var g = pm.closest('.form-group');
+    if (g) g.classList.toggle('ff-hide', n === 1 || (!!courseParam && !showCourses));
+    var ths = pm.querySelectorAll('thead th');
+    if (ths.length >= 2) { if (ths[0].textContent !== 'コース') ths[0].textContent = 'コース'; if (ths[1].textContent !== '金額') ths[1].textContent = '金額'; }
+    var ch = document.getElementById('ff-change');
+    if (ch) ch.style.display = (n > 1 && !!courseParam && !showCourses) ? '' : 'none';
+  }
+  document.addEventListener('click', function(ev){
+    if (ev.target && ev.target.id === 'ff-change') {
+      ev.preventDefault(); showCourses = true; showOrHideCourses();
+      var pm = document.querySelector('#main .fn-el-payment table.payment-method');
+      try { pm.scrollIntoView({behavior:'smooth', block:'center'}); } catch(e){}
+    }
+  }, true);
+  function labelRadios(){
+    showOrHideCourses();
+    courseRadios().forEach(function(r){
+      var k = COURSE_ID[r.value]; if (!k) return;
+      var lb = r.parentNode.querySelector('label');
+      if (lb && lb.getAttribute('data-ff') !== k) { lb.innerHTML = COURSES[k].label + '<small class="ff-sub">' + COURSES[k].sub + '</small>'; lb.setAttribute('data-ff', k); }
+    });
+  }
+  document.addEventListener('change', function(ev){
+    if (ev.target && ev.target.name === 'payment-method') setTimeout(refresh, 0);
+  }, true);
+
+  /* ---------- 組み立て ---------- */
+  var done = false, coursePicked = false;
+  function build(){
+    setHeading();
+    var form = document.querySelector('#main .fn-el-payment form');
+    if (!form) return false;
+    var btn = form.querySelector('button[type=submit]');
+    if (!btn) return false;
+
+    /* 2 会社名の事前入力＋補足 */
+    var nameIn = form.querySelector('input[name=name]');
+    var mailIn = form.querySelector('input[name=mail]');
+    if (nameIn) {
+      nameIn.setAttribute('autocomplete', 'organization');
+      if (company && !nameIn.value && !nameIn.getAttribute('data-ff')) {
+        nameIn.value = company;
+        nameIn.dispatchEvent(new Event('input', {bubbles:true}));
+        nameIn.dispatchEvent(new Event('change', {bubbles:true}));
+      }
+      nameIn.setAttribute('data-ff', '1');
+      if (!document.getElementById('ff-namehint')) {
+        nameIn.parentNode.insertBefore(el('span', {id:'ff-namehint'}, '会社名・宛名（領収書に載ります）'), nameIn);
+      }
+      if (!nameIn.value) nameIn.setAttribute('placeholder', '例）株式会社〇〇');
+    }
+    if (mailIn) {
+      mailIn.setAttribute('autocomplete', 'email');
+      mailIn.setAttribute('inputmode', 'email');
+      mailIn.setAttribute('autocapitalize', 'off');
+      mailIn.setAttribute('spellcheck', 'false');
+    }
+
+    /* course= で最初に選ぶコースを決める（1回だけ。その価格が見えているときだけ） */
+    if (!coursePicked) {
+      var rs0 = courseRadios();
+      if (rs0.length) {
+        var want0 = courseParam || 'ume';
+        for (var i0 = 0; i0 < rs0.length; i0++) {
+          if (COURSE_ID[rs0[i0].value] === want0) { if (!rs0[i0].checked) rs0[i0].click(); break; }
+        }
+        coursePicked = true;
+      }
+    }
+    labelRadios();
+    /* 選択肢が1つだけの「商品／価格」と「購入商品」の表は、確認の表と重なるので隠す（値は送られる） */
+    var pm = form.querySelector('table.payment-method');
+    if (pm && pm.querySelectorAll('input[type=radio]').length === 1) pm.closest('.form-group').classList.add('ff-hide');
+    var sm = form.querySelector('table.summary');
+    if (sm) sm.closest('.form-group').classList.add('ff-hide');
+
+    /* 3 最終確認の表：規約の欄のすぐ上（＝同意とボタンの真上） */
+    if (!document.getElementById('ff-confirm')) {
+      var terms = form.querySelector('textarea[readonly]');
+      var anchor = terms ? terms.closest('.form-group').parentNode : btn.closest('.form-group');
+      anchor.parentNode.insertBefore(confirmBox(), anchor);
+    }
+
+    /* 5 帯：ボタンのすぐ上 */
+    var btnGroup = btn.closest('.form-group') || btn.parentNode;
+    if (!document.getElementById('ff-fail')) btnGroup.parentNode.insertBefore(failBox, btnGroup);
+
+    /* 4 ボタン文＋下の一文 */
+    fixButtonText(btn);
+    if (!btn.getAttribute('data-ff')) {
+      btn.setAttribute('data-ff', '1');
+      new MutationObserver(function(){ fixButtonText(btn); }).observe(btn, {childList:true, characterData:true, subtree:true});
+      btn.addEventListener('click', function(){ failBox.classList.remove('ff-on'); }, true);
+    }
+    if (!document.getElementById('ff-stripe')) {
+      btnGroup.appendChild(el('p', {id:'ff-stripe'}, 'カード情報は決済会社（Stripe）が預かり、<br>fulfull には届きません'));
+    }
+
+    /* 6 逃げ道 */
+    if (!document.getElementById('ff-escape')) {
+      var esc6 = el('div', {id:'ff-escape'});
+      var a = el('a', {href: LINE_URL, target:'_blank', rel:'noopener'}, '質問してから決める（LINE）');
+      var b = el('button', {type:'button'}, '案のページに戻る');
+      b.addEventListener('click', function(ev){ ev.preventDefault(); history.back(); });
+      esc6.appendChild(a); esc6.appendChild(b);
+      /* フォームの外（送信ボタンの誤作動を避ける） */
+      form.parentNode.insertBefore(esc6, form.nextSibling);
+    }
+    refresh();
+    done = true;
+    return true;
+  }
+
+  var tries = 0;
+  (function loop(){
+    try { build(); } catch(e){ if (window.console) console.warn('ff-pay', e); }
+    if (!done && tries++ < 60) setTimeout(loop, 200);
+  })();
+  /* UTAGE 側の再描画で消えたら戻す */
+  var mo = new MutationObserver(function(){
+    if (done && (!document.getElementById('ff-confirm') || !document.getElementById('ff-escape') || !document.getElementById('ff-fail'))) {
+      try { build(); } catch(e){}
+    } else if (done) {
+      try { labelRadios(); refresh(); } catch(e){}
+    }
+  });
+  function startMo(){ var m = document.getElementById('main'); if (m) mo.observe(m, {childList:true, subtree:true}); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startMo); else startMo();
+})();
+</script>
