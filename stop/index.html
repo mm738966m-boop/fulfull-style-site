@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>案内の停止｜fulfull ホームページ制作</title>
-<meta name="description" content="メールやはがきの案内を止めるページです。">
+<meta name="description" content="お手紙やメールの案内を止めるページです。">
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,12 +22,12 @@
 <main class="doc"><div class="narrow">
 <div class="eyebrow">案内の停止</div>
 <h1>今後の案内を止める</h1>
-<p><span class="l">メールやはがきが不要な場合は、こちらから止められます。</span><span class="l">一度止めた宛先には、二度とお送りしません。</span><span class="l">理由を書いていただく必要はありません。</span></p>
+<p><span class="l">お手紙やメールが不要な場合は、こちらから止められます。</span><span class="l">一度止めた宛先には、二度とお送りしません。</span><span class="l">理由を書いていただく必要はありません。</span></p>
 
 <form class="form" id="f" data-kind="stop" novalidate>
   <div class="field"><label for="company">会社名<span class="req">必須</span></label><input id="company" name="company" type="text" autocomplete="organization" required></div>
   <div class="field"><label for="email">届いたメールアドレス<span class="opt">メールが届いた場合</span></label><input id="email" name="email" type="email" autocomplete="email" inputmode="email"></div>
-  <div class="field"><label for="code">はがきの番号<span class="opt">はがきが届いた場合</span></label><input id="code" name="code" type="text" inputmode="latin"><small>はがきの右下に印字されている英数字です。わからなければ空欄で大丈夫です。</small></div>
+  <div class="field"><label for="code">お手紙の宛名<span class="opt">お手紙が届いた場合</span></label><input id="code" name="code" type="text"><small>封筒に書かれていた部署やお名前です。わからなければ空欄で大丈夫です。</small></div>
   <div class="hp" aria-hidden="true"><label>このまま空欄にしてください<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
   <div id="msg" class="msg" tabindex="-1" hidden></div>
   <div><button class="btn" type="submit" data-label="案内を止める">案内を止める</button></div>
@@ -35,7 +35,7 @@
 
 <div id="done" class="scene" tabindex="-1" hidden>
   <h2 style="margin-top:0;border:0;padding:0">停止を受け付けました</h2>
-  <p><span class="l">今後、この宛先に案内をお送りすることはありません。</span><span class="l">すでに発送の手配が済んでいるはがきが、行き違いで1通届く場合があります。</span><span class="l">ご容赦ください。</span></p>
+  <p><span class="l">今後、この宛先に案内をお送りすることはありません。</span><span class="l">すでに発送の手配が済んでいるお手紙やメールが、行き違いで1通届く場合があります。</span><span class="l">ご容赦ください。</span></p>
   <p><a href="/hp/">トップへ戻る</a></p>
 </div>
 </div></main>
