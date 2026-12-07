@@ -94,5 +94,6 @@
 <script>(function(){var k=document.getElementById("stk"),b=[].slice.call(document.querySelectorAll(".cta .btn")),fv=document.querySelector(".fv");function f(){var h=innerHeight,first=fv.getBoundingClientRect().bottom<h*.4,vis=b.some(function(x){var r=x.getBoundingClientRect();return r.top<h&&r.bottom>0;});k.classList.toggle("show",first&&!vis);}addEventListener("scroll",f,{passive:true});addEventListener("resize",f);f();
 document.querySelectorAll(".js-line").forEach(function(a){a.addEventListener("click",function(){try{window.clarity&&clarity("event","line_click");clarity("set","cta",a.getAttribute("data-cta")||"")}catch(e){}});});
 document.addEventListener("click",function(e){var m=document.querySelector(".menu[open]");if(m&&!m.contains(e.target))m.open=false;});})();</script>
+<script src="/pcqr/pcqr.js" defer></script>
 </body>
 </html>

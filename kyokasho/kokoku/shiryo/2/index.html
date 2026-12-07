@@ -75,5 +75,6 @@ function fb(){t.classList.add('show');t.focus();t.select();n.textContent='下の
 try{navigator.clipboard.writeText(t.value).then(ok,fb)}catch(e){fb()}});
 [].slice.call(document.querySelectorAll('textarea.memo')).forEach(function(m){var k='k3_'+m.getAttribute('data-k');function fit(){m.style.height='auto';m.style.height=(m.scrollHeight+2)+'px'}try{m.value=localStorage.getItem(k)||''}catch(e){}fit();m.addEventListener('input',function(){fit();try{localStorage.setItem(k,m.value)}catch(e){}})})})();
 </script>
+<script src="/pcqr/pcqr.js" defer></script>
 </body>
 </html>

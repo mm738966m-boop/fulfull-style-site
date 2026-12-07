@@ -50,5 +50,6 @@ var io=new IntersectionObserver(function(en){en.forEach(function(x){if(x.isInter
 els.forEach(function(e){if(e.classList.contains('rv'))io.observe(e)});
 setTimeout(function(){els.forEach(function(e){var r=e.getBoundingClientRect();if(r.top<innerHeight)e.classList.add('in')})},2500);})();
 </script>
+<script src="/pcqr/pcqr.js" defer></script>
 </body>
 </html>

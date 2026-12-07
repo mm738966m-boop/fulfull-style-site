@@ -128,5 +128,6 @@ document.querySelectorAll(".js-book").forEach(function(a){a.addEventListener("cl
 document.querySelectorAll(".js-line").forEach(function(a){a.addEventListener("click",function(){try{window.clarity&&clarity("event","line_click");clarity("set","cta",a.getAttribute("data-cta")||"")}catch(e){}try{window.fbq&&fbq("track","Contact",{content_name:"lp_"+(a.getAttribute("data-cta")||"")})}catch(e){}});});
 if(matchMedia("(prefers-reduced-motion:no-preference)").matches){var rv=[];document.querySelectorAll("main img.s").forEach(function(im){if(im.getBoundingClientRect().top<innerHeight)return;im.classList.add("rv");rv.push(im);});
 function chk(){var h=innerHeight*.94;rv=rv.filter(function(im){if(im.getBoundingClientRect().top<h){im.classList.add("in");return false;}return true;});}addEventListener("scroll",chk,{passive:true});setInterval(chk,400);chk();}})();</script>
+<script src="/pcqr/pcqr.js" defer></script>
 </body>
 </html>

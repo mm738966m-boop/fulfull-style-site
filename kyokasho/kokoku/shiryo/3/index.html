@@ -82,5 +82,6 @@ setTimeout(function(){els.forEach(function(e){var r=e.getBoundingClientRect();if
 function run(e){var to=+e.getAttribute('data-count'),t0=null;function st(t){if(!t0)t0=t;var k=Math.min(1,(t-t0)/900);k=1-Math.pow(1-k,3);e.textContent=Math.round(to*k).toLocaleString('ja-JP');if(k<1)requestAnimationFrame(st)}requestAnimationFrame(st)}
 var io=new IntersectionObserver(function(en){en.forEach(function(x){if(x.isIntersecting){io.unobserve(x.target);run(x.target)}})},{threshold:.6});els.forEach(function(e){io.observe(e)})})();
 </script>
+<script src="/pcqr/pcqr.js" defer></script>
 </body>
 </html>

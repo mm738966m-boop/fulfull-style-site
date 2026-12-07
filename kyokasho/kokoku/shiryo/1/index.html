@@ -90,5 +90,6 @@ say.innerHTML='問い合わせ1件が <b>'+f(lim)+'円</b> より安く取れて
 d.getElementById('fill').addEventListener('click',function(){d.getElementById('c').value='99,800';d.getElementById('m').value='22,000';up()});
 ['p','r','b','c','m'].forEach(function(id){var e=d.getElementById(id);e.addEventListener('input',up);e.addEventListener('change',function(){fmt(e);up()});e.addEventListener('blur',function(){fmt(e);up()});e.addEventListener('focus',function(){try{e.select()}catch(x){}})});up()})();
 </script>
+<script src="/pcqr/pcqr.js" defer></script>
 </body>
 </html>
