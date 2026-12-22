@@ -30,7 +30,7 @@
  <div class="row"><label for="b">1か月の広告費</label><span class="inp"><input id="b" type="text" inputmode="numeric" autocomplete="off" value="100,000"><i>円</i></span></div>
  <details class="more"><summary>制作や運用の費用も入れる</summary>
   <p class="mn">見積もりをもらったら、その金額を入れてください。<br>毎月の費用を入れると、上の線もその分だけ下がります。</p>
-  <button type="button" class="fill" id="fill">当社の料金を例に入れる（制作 99,800円・運用 月22,000円）</button>
+  <button type="button" class="fill" id="fill">当社の料金を例に入れる（制作 99,800円・運用 月33,000円）</button>
   <div class="row"><label for="c">最初にかかる制作費（1回）</label><span class="inp"><input id="c" type="text" inputmode="numeric" autocomplete="off" value="0"><i>円</i></span></div>
   <div class="row"><label for="m">毎月の運用の費用</label><span class="inp"><input id="m" type="text" inputmode="numeric" autocomplete="off" value="0"><i>円</i></span></div>
  </details>
@@ -87,7 +87,7 @@ if(!(b+m)){set('n1','—');set('q1','—');row.hidden=true}
 else{set('n1','約'+f1((b+m)/p));set('q1',f(Math.ceil((b+m)*r/p-1e-9)));
 if(c>0){row.hidden=false;set('n3','約'+f1((c+3*(b+m))/p))}else{row.hidden=true}}
 say.innerHTML='問い合わせ1件が <b>'+f(lim)+'円</b> より安く取れていれば、元が取れる計算です。<br><b>'+f(lim*0.7)+'円</b> より安ければ、広告費を増やしてよい合図です。'+(m>0&&b>0?'<br>毎月の運用の費用をふくめた線です。':'')+(lim<3000?'<br>上限が低めです。広告の前に、1件の単価か、契約になる割合を見直すほうが早いかもしれません。':'')}
-d.getElementById('fill').addEventListener('click',function(){d.getElementById('c').value='99,800';d.getElementById('m').value='22,000';up()});
+d.getElementById('fill').addEventListener('click',function(){d.getElementById('c').value='99,800';d.getElementById('m').value='33,000';up()});
 ['p','r','b','c','m'].forEach(function(id){var e=d.getElementById(id);e.addEventListener('input',up);e.addEventListener('change',function(){fmt(e);up()});e.addEventListener('blur',function(){fmt(e);up()});e.addEventListener('focus',function(){try{e.select()}catch(x){}})});up()})();
 </script>
 <script src="/pcqr/pcqr.js" defer></script>
